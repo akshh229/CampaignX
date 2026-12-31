@@ -1,9 +1,50 @@
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Float, ForeignKey, text
-from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from datetime import datetime
+import os
+from pathlib import Path
 
-DATABASE_URL = "sqlite:///./campaignx.db"
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    create_engine,
+    text,
+)
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+
+
+def _resolve_database_url() -> str:
+    url = os.getenv("DATABASE_URL", "").strip()
+    if not url:
+        if os.getenv("VERCEL"):
+            return "sqlite:////tmp/campaignx.db"
+        local_db = Path(__file__).resolve().with_name("campaignx.db")
+        return f"sqlite:///{local_db.as_posix()}"
+
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
+DATABASE_URL = _resolve_database_url()
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
+
+_engine_kwargs: dict = {}
+if IS_SQLITE:
+    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    # Disable psycopg3 server-side prepared statements for Supabase/PgBouncer transaction pooling.
+    _engine_kwargs["connect_args"] = {"prepare_threshold": None}
+    _engine_kwargs["pool_pre_ping"] = True
+    _engine_kwargs["pool_recycle"] = 300
+
+engine = create_engine(DATABASE_URL, **_engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -57,7 +98,7 @@ class ApprovalHistory(Base):
     reviewer_notes = Column(Text)
     decision = Column(String)
     timestamp = Column(DateTime, default=datetime.utcnow)
-    
+
     campaign = relationship("Campaign", back_populates="approvals")
 
 
@@ -83,7 +124,57 @@ class IterationHistory(Base):
     campaign = relationship("Campaign", back_populates="iterations")
 
 
+class LangGraphCheckpoint(Base):
+    __tablename__ = "langgraph_checkpoints"
+    thread_id = Column(String, primary_key=True)
+    checkpoint_ns = Column(String, primary_key=True, default="")
+    checkpoint_id = Column(String, primary_key=True)
+    parent_checkpoint_id = Column(String, nullable=True)
+    checkpoint_type = Column(String, nullable=False)
+    checkpoint_blob = Column(LargeBinary, nullable=False)
+    metadata_type = Column(String, nullable=False)
+    metadata_blob = Column(LargeBinary, nullable=False)
+
+
+class LangGraphBlob(Base):
+    __tablename__ = "langgraph_blobs"
+    thread_id = Column(String, primary_key=True)
+    checkpoint_ns = Column(String, primary_key=True, default="")
+    channel = Column(String, primary_key=True)
+    version = Column(String, primary_key=True)
+    value_type = Column(String, nullable=False)
+    value_blob = Column(LargeBinary, nullable=False)
+
+
+class LangGraphWrite(Base):
+    __tablename__ = "langgraph_writes"
+    thread_id = Column(String, primary_key=True)
+    checkpoint_ns = Column(String, primary_key=True, default="")
+    checkpoint_id = Column(String, primary_key=True)
+    task_id = Column(String, primary_key=True)
+    idx = Column(Integer, primary_key=True)
+    channel = Column(String, nullable=False)
+    value_type = Column(String, nullable=False)
+    value_blob = Column(LargeBinary, nullable=False)
+    task_path = Column(String, nullable=False, default="")
+
+
+class LocalCampaignSimulation(Base):
+    __tablename__ = "local_campaign_simulations"
+    campaign_id = Column(String, primary_key=True)
+    subject = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    customer_ids_json = Column(Text, nullable=False)
+    scheduled_time = Column(String, nullable=False)
+    open_rate = Column(Float, nullable=False)
+    click_rate = Column(Float, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 def _ensure_sqlite_columns():
+    if engine.dialect.name != "sqlite":
+        return
+
     required_columns = {
         "campaigns": {
             "parsed_brief_json": "TEXT",
@@ -117,12 +208,20 @@ def _ensure_sqlite_columns():
                     conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {ddl}"))
 
 
+_db_initialized = False
+
+
 def init_db():
+    global _db_initialized
+    if _db_initialized:
+        return
     Base.metadata.create_all(bind=engine)
     _ensure_sqlite_columns()
+    _db_initialized = True
 
 
 def get_db():
+    init_db()
     db = SessionLocal()
     try:
         yield db

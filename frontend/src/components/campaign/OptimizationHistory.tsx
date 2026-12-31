@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
+import { RefreshCw, Trophy } from "lucide-react";
 
 interface IterationRecord {
   iteration: number;
@@ -27,8 +27,33 @@ const OptimizationHistory = ({ iterations }: OptimizationHistoryProps) => {
         <h3 className="text-base font-display font-semibold text-foreground">Optimization History</h3>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm font-body">
+      {/* Mobile stacked view */}
+      <div className="space-y-3 sm:hidden">
+        {iterations.map((iter) => (
+          <div key={iter.iteration} className="rounded-lg border border-border/70 bg-background p-3.5 space-y-2 text-sm font-body">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-foreground">Iteration #{iter.iteration}</span>
+              <span className="badge-active text-xs whitespace-nowrap">
+                <Trophy className="h-3 w-3" />
+                Variant {iter.winner}
+              </span>
+            </div>
+            <div className="flex items-center gap-4 text-xs">
+              <span className={iter.winner === "A" ? "text-forest font-medium" : "text-muted-foreground"}>
+                A: {iter.variantAScore.toFixed(3)}
+              </span>
+              <span className={iter.winner === "B" ? "text-forest font-medium" : "text-muted-foreground"}>
+                B: {iter.variantBScore.toFixed(3)}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed break-words">{iter.action}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop table view */}
+      <div className="hidden sm:block overflow-x-auto">
+        <table className="w-full min-w-[540px] text-sm font-body">
           <thead>
             <tr className="border-b border-border">
               <th className="text-left py-2 pr-4 text-xs text-muted-foreground font-medium uppercase tracking-wide">Iter.</th>
@@ -53,12 +78,8 @@ const OptimizationHistory = ({ iterations }: OptimizationHistoryProps) => {
                   </span>
                 </td>
                 <td className="py-3 pr-4">
-                  <span className="badge-active text-xs">
-                    {iter.winner === "A" ? (
-                      <TrendingUp className="h-3 w-3" />
-                    ) : (
-                      <TrendingDown className="h-3 w-3" />
-                    )}
+                  <span className="badge-active text-xs whitespace-nowrap">
+                    <Trophy className="h-3 w-3" />
                     Variant {iter.winner}
                   </span>
                 </td>

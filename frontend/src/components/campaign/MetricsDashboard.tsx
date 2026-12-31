@@ -28,8 +28,8 @@ const ScoreBar = ({ score, maxScore = 1, color }: { score: number; maxScore?: nu
   </div>
 );
 
-const MetricCard = ({ label, value, suffix = "%", icon: Icon, trend }: {
-  label: string; value: number; suffix?: string; icon: React.ElementType; trend?: "up" | "down"
+const MetricCard = ({ label, value, suffix = "%", decimals = 1, icon: Icon, trend }: {
+  label: string; value: number; suffix?: string; decimals?: number; icon: React.ElementType; trend?: "up" | "down"
 }) => (
   <div className="bg-secondary rounded-lg p-4">
     <div className="flex items-center justify-between mb-2">
@@ -40,7 +40,7 @@ const MetricCard = ({ label, value, suffix = "%", icon: Icon, trend }: {
           : <TrendingDown className="h-3.5 w-3.5 text-oxblood" />
       )}
     </div>
-    <p className="text-2xl font-body font-bold text-foreground">{value.toFixed(1)}{suffix}</p>
+    <p className="text-2xl font-body font-bold text-foreground">{value.toFixed(decimals)}{suffix}</p>
     <span className="text-xs text-muted-foreground font-body">{label}</span>
   </div>
 );
@@ -121,8 +121,8 @@ const MetricsDashboard = ({ variantA, variantB, iteration, maxIterations, campai
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         <MetricCard label="Best Open Rate" value={bestVariant.openRate} icon={Mail} trend="up" />
         <MetricCard label="Best Click Rate" value={bestVariant.clickRate} icon={MousePointerClick} trend="up" />
-        <MetricCard label="Top Score" value={bestVariant.score} suffix="" icon={BarChart3} />
-        <MetricCard label="Iteration" value={iteration} suffix={` / ${maxIterations}`} icon={TrendingUp} />
+        <MetricCard label="Top Score" value={bestVariant.score} suffix="" decimals={3} icon={BarChart3} />
+        <MetricCard label="Iteration" value={iteration} suffix={` / ${maxIterations}`} decimals={0} icon={TrendingUp} />
       </div>
 
       {/* Variant comparison */}

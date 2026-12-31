@@ -1,7 +1,6 @@
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
 
-llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash-8b", temperature=0.2)
+from agents.llm_client import invoke_llm
 
 
 def generate_strategy(parsed_brief: dict) -> str:
@@ -15,14 +14,16 @@ def generate_strategy(parsed_brief: dict) -> str:
     Return a concise strategy paragraph.
     """)
     try:
-        chain = prompt | llm
-        result = chain.invoke({
-            "product_name": parsed_brief.get("product_name", "XDeposit"),
-            "usp": parsed_brief.get("usp", "Better returns"),
-            "special_offers": parsed_brief.get("special_offers", "None"),
-            "optimization_goal": parsed_brief.get("optimization_goal", "open rate and click rate"),
-        })
-        return result.content
+        return invoke_llm(
+            prompt,
+            {
+                "product_name": parsed_brief.get("product_name", "XDeposit"),
+                "usp": parsed_brief.get("usp", "Better returns"),
+                "special_offers": parsed_brief.get("special_offers", "None"),
+                "optimization_goal": parsed_brief.get("optimization_goal", "open rate and click rate"),
+            },
+            temperature=0.2,
+        )
     except Exception:
         return (
             f"Split the live cohort into A/B segments for {parsed_brief.get('product_name', 'XDeposit')} "

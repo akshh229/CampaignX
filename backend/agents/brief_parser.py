@@ -1,8 +1,8 @@
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_core.prompts import ChatPromptTemplate
 import json
 
-llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash-8b", temperature=0)
+from langchain_core.prompts import ChatPromptTemplate
+
+from agents.llm_client import invoke_llm
 
 
 def parse_brief(brief: str) -> dict:
@@ -21,9 +21,8 @@ def parse_brief(brief: str) -> dict:
     Return ONLY valid JSON, nothing else.
     """)
     try:
-        chain = prompt | llm
-        result = chain.invoke({"brief": brief})
-        return json.loads(result.content)
+        content = invoke_llm(prompt, {"brief": brief}, temperature=0)
+        return json.loads(content)
     except Exception:
         return {
             "product_name": "XDeposit",
