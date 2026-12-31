@@ -12,44 +12,42 @@ interface StrategySummaryProps {
 }
 
 const StrategySummary = ({ data }: StrategySummaryProps) => {
+  const items = [
+    { label: "Send Window", value: data.sendTime, icon: Clock },
+    { label: "Targeting", value: data.targeting, icon: Target },
+    { label: "Test Strategy", value: data.testStrategy, icon: TestTubes },
+  ];
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="card-elevated p-6"
+      transition={{ duration: 0.35 }}
+      className="card-elevated overflow-hidden"
     >
-      <h3 className="text-base font-display font-semibold text-foreground mb-4">Strategy</h3>
+      <div className="flex items-center justify-between border-b border-border/70 px-5 py-3.5">
+        <h3 className="font-display text-base font-semibold text-foreground">Strategy</h3>
+        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+          node: plan
+        </span>
+      </div>
 
-      <div className="space-y-3">
-        <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center flex-shrink-0">
-            <Clock className="h-4 w-4 text-muted-foreground" />
+      <div className="divide-y divide-border/60">
+        {items.map(({ label, value, icon: Icon }) => (
+          <div key={label} className="flex items-start gap-3 px-5 py-3.5">
+            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/80 bg-secondary/70">
+              <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                {label}
+              </span>
+              <p className="mt-0.5 break-words font-body text-sm leading-relaxed text-foreground">
+                {value}
+              </p>
+            </div>
           </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-body uppercase tracking-wide">Send Time</span>
-            <p className="text-sm font-body text-foreground mt-0.5">{data.sendTime}</p>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center flex-shrink-0">
-            <Target className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-body uppercase tracking-wide">Targeting</span>
-            <p className="text-sm font-body text-foreground mt-0.5">{data.targeting}</p>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center flex-shrink-0">
-            <TestTubes className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-body uppercase tracking-wide">Test Strategy</span>
-            <p className="text-sm font-body text-foreground mt-0.5">{data.testStrategy}</p>
-          </div>
-        </div>
+        ))}
       </div>
     </motion.div>
   );

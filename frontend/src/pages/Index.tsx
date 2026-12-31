@@ -94,6 +94,7 @@ interface CampaignStatusResponse {
 
 interface HistoryCampaign {
   id: string;
+  threadId?: string;
   name: string;
   product: string;
   status: HistoryStatus;
@@ -250,6 +251,23 @@ function formatDate(value: string | undefined): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
 }
 
+function formatDateTime(value: string | undefined): string {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString(undefined, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function toPercent(rate: number | undefined): number {
   return (Number(rate) || 0) * 100;
 }
@@ -297,6 +315,7 @@ const Index = () => {
       const campaigns = await fetchJson<any[]>(`${API_BASE}/campaigns`);
       const mappedCampaigns = campaigns.map((campaign) => ({
         id: String(campaign.id),
+        threadId: campaign.thread_id || undefined,
         name: campaign.content_subject || campaign.product_name || `Campaign ${campaign.id}`,
         product: campaign.product_name || campaign.brief?.slice(0, 32) || "CampaignX",
         status: mapHistoryStatus(campaign.status),
@@ -366,6 +385,10 @@ const Index = () => {
     }, 15000);
     return () => window.clearInterval(intervalId);
   }, [loadHealth]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+  }, [section]);
 
   useEffect(() => {
     void loadCampaignHistory();
@@ -559,6 +582,31 @@ const Index = () => {
     setIsLoading(false);
   }, []);
 
+  const handleSelectHistory = useCallback(
+    async (record: HistoryCampaign) => {
+      if (!record.threadId) {
+        return;
+      }
+      setSection("dashboard");
+      setIsLoading(true);
+      setThreadId(record.threadId);
+      setAuditLogs([]);
+      setIterationHistory([]);
+      try {
+        await syncThreadStatus(record.threadId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to load campaign run.";
+        toast({
+          variant: "destructive",
+          title: "Load failed",
+          description: message,
+        });
+        setIsLoading(false);
+      }
+    },
+    [syncThreadStatus, toast],
+  );
+
   const timelineSteps = useMemo(() => {
     const steps = [
       { id: 1, name: "Brief Parser" },
@@ -625,7 +673,9 @@ const Index = () => {
 
   const strategyData = campaignState?.strategy_text
     ? {
-        sendTime: campaignState.scheduled_time || "Scheduled dynamically after approval",
+        sendTime: campaignState.scheduled_time
+          ? formatDateTime(campaignState.scheduled_time)
+          : "Scheduled dynamically after approval",
         targeting: campaignState.segments?.strategy || "A/B split across the live CampaignX cohort",
         testStrategy: campaignState.strategy_text,
       }
@@ -710,7 +760,7 @@ const Index = () => {
             <HeroSection onGetStarted={() => setSection("dashboard")} />
             <AgentWorkflow />
             <WhySection />
-            <FeatureHighlights />
+            <FeatureHighlights onGetStarted={() => setSection("dashboard")} />
           </motion.div>
         )}
 
@@ -721,23 +771,50 @@ const Index = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="section-container py-8"
+            className="section-container py-10 lg:py-12"
           >
-            <div className="mb-8 flex items-center justify-between">
+            <div className="mb-8 flex flex-col gap-4 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-2xl font-display font-bold text-foreground">Campaign Dashboard</h2>
-                <p className="mt-1 text-sm text-muted-foreground font-body">
+                <span className="eyebrow-label text-gold">
+                  <span className="h-px w-5 bg-gold/70" />
+                  Operations Desk
+                </span>
+                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                  Campaign Workspace
+                </h2>
+                <p className="mt-1.5 font-body text-sm text-muted-foreground">
                   {phase === "idle"
-                    ? "Submit a campaign brief to start the agent workflow."
-                    : `Current status: ${campaignStatus || "processing"}`}
+                    ? "Compose a brief to launch the 7-agent orchestration graph against the 5,000-customer cohort."
+                    : `Live thread status: ${campaignStatus || "processing"}`}
                 </p>
               </div>
-              {phase !== "idle" && (
-                <Button variant="outline" size="sm" onClick={handleReset}>
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                  New Campaign
-                </Button>
-              )}
+              <div className="flex items-center gap-3">
+                {phase !== "idle" && (
+                  <span
+                    className={
+                      campaignStatus === "done"
+                        ? "badge-active"
+                        : campaignStatus === "failed"
+                          ? "badge-error"
+                          : "badge-pending"
+                    }
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                    {campaignStatus || phase}
+                  </span>
+                )}
+                {phase !== "idle" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleReset}
+                    className="rounded-full border-border bg-card hover:border-foreground/25"
+                  >
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                    New Brief
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -746,17 +823,40 @@ const Index = () => {
 
                 {phase !== "idle" && !showApproval && !showMetrics && (
                   <motion.div
-                    initial={{ opacity: 0, y: 16 }}
+                    initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="card-elevated p-6 sm:p-8"
+                    className="card-elevated overflow-hidden"
                   >
-                    <h3 className="text-lg font-display font-semibold text-foreground">Campaign in Progress</h3>
-                    <p className="mt-2 text-sm text-muted-foreground font-body">
-                      CampaignX is working through the live cohort and preparing outputs for review.
-                    </p>
-                    <p className="mt-4 text-xs text-muted-foreground font-body break-words">
-                      Active brief: {heroBrief}
-                    </p>
+                    <div className="h-1 w-full overflow-hidden bg-secondary">
+                      <motion.div
+                        className="h-full w-1/2 bg-gradient-to-r from-navy via-gold to-forest"
+                        animate={{ x: ["-100%", "200%"] }}
+                        transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+                      />
+                    </div>
+                    <div className="p-6 sm:p-8">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="eyebrow-label text-gold">Orchestration Active</span>
+                        <span className="badge-pending">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" />
+                          {campaignStatus || "running"}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 font-display text-2xl font-semibold text-foreground">
+                        Campaign in Progress
+                      </h3>
+                      <p className="mt-1.5 font-body text-sm leading-relaxed text-muted-foreground">
+                        CampaignX is evaluating the brief, segmenting the cohort, and preparing A/B email proofs for human review.
+                      </p>
+                      <div className="mt-5 rounded-lg border border-border/80 bg-background/85 p-4">
+                        <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                          Active Brief
+                        </span>
+                        <p className="mt-1.5 break-words font-body text-xs leading-relaxed text-foreground/85">
+                          {heroBrief}
+                        </p>
+                      </div>
+                    </div>
                   </motion.div>
                 )}
 
@@ -796,15 +896,34 @@ const Index = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="section-container py-8"
+            className="section-container py-10 lg:py-12"
           >
-            <div className="mb-8">
-              <h2 className="text-2xl font-display font-bold text-foreground">Campaign History</h2>
-              <p className="mt-1 text-sm text-muted-foreground font-body">
-                Real CampaignX runs, their optimization rounds, and the latest recorded scores.
-              </p>
+            <div className="mb-8 flex flex-col gap-4 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <span className="eyebrow-label text-gold">
+                  <span className="h-px w-5 bg-gold/70" />
+                  Run Archive
+                </span>
+                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                  Campaign History
+                </h2>
+                <p className="mt-1.5 font-body text-sm text-muted-foreground">
+                  Persisted CampaignX runs, optimization rounds, and recorded composite scores. Select any row to inspect its thread.
+                </p>
+              </div>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => {
+                  handleReset();
+                  setSection("dashboard");
+                }}
+                className="self-start rounded-full bg-navy px-4 text-xs font-medium text-cream hover:bg-navy-soft sm:hidden"
+              >
+                New Brief
+              </Button>
             </div>
-            <CampaignHistory campaigns={campaignHistory} />
+            <CampaignHistory campaigns={campaignHistory} onSelect={handleSelectHistory} />
           </motion.div>
         )}
       </AnimatePresence>

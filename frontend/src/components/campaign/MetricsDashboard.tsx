@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { TrendingUp, TrendingDown, BarChart3, MousePointerClick, Mail, Trophy } from "lucide-react";
+import { TrendingUp, BarChart3, MousePointerClick, Mail, Trophy, Activity } from "lucide-react";
 
 interface VariantMetrics {
   label: string;
@@ -17,118 +17,204 @@ interface MetricsDashboardProps {
   campaignStatus: "running" | "optimizing" | "completed" | "paused";
 }
 
-const ScoreBar = ({ score, maxScore = 1, color }: { score: number; maxScore?: number; color: string }) => (
-  <div className="w-full h-2 bg-secondary rounded-full overflow-hidden">
-    <motion.div
-      initial={{ width: 0 }}
-      animate={{ width: `${(score / maxScore) * 100}%` }}
-      transition={{ duration: 0.8, ease: "easeOut" }}
-      className={`h-full rounded-full ${color}`}
+const ScoreBar = ({
+  score,
+  maxScore = 100,
+  color,
+  delay = 0,
+}: {
+  score: number;
+  maxScore?: number;
+  color: string;
+  delay?: number;
+}) => {
+  const pct = Math.min(100, Math.max(0, (score / maxScore) * 100));
+  return (
+    <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+      <motion.div
+        initial={{ width: 0 }}
+        animate={{ width: `${pct}%` }}
+        transition={{ duration: 0.75, delay, ease: [0.22, 1, 0.36, 1] }}
+        className={`h-full rounded-full ${color}`}
+      />
+    </div>
+  );
+};
+
+const VariantCard = ({ variant, index }: { variant: VariantMetrics; index: number }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 12 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.35, delay: index * 0.08 }}
+    className={`card-elevated relative overflow-hidden ${
+      variant.isWinner
+        ? "border-gold/55 ring-1 ring-gold/30"
+        : ""
+    }`}
+  >
+    <div
+      className={`h-0.5 w-full ${
+        variant.isWinner
+          ? "bg-gradient-to-r from-gold via-amber-400 to-gold/60"
+          : "bg-border/70"
+      }`}
     />
-  </div>
-);
-
-const MetricCard = ({ label, value, suffix = "%", decimals = 1, icon: Icon, trend }: {
-  label: string; value: number; suffix?: string; decimals?: number; icon: React.ElementType; trend?: "up" | "down"
-}) => (
-  <div className="bg-secondary rounded-lg p-4">
-    <div className="flex items-center justify-between mb-2">
-      <Icon className="h-4 w-4 text-muted-foreground" />
-      {trend && (
-        trend === "up"
-          ? <TrendingUp className="h-3.5 w-3.5 text-forest" />
-          : <TrendingDown className="h-3.5 w-3.5 text-oxblood" />
-      )}
-    </div>
-    <p className="text-2xl font-body font-bold text-foreground">{value.toFixed(decimals)}{suffix}</p>
-    <span className="text-xs text-muted-foreground font-body">{label}</span>
-  </div>
-);
-
-const VariantRow = ({ variant }: { variant: VariantMetrics }) => (
-  <div className={`card-elevated p-5 ${variant.isWinner ? "ring-2 ring-gold" : ""}`}>
-    <div className="flex items-center justify-between mb-4">
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-body font-semibold text-foreground">{variant.label}</span>
-        {variant.isWinner && (
-          <span className="badge-active">
-            <Trophy className="h-3 w-3" />
-            Winner
+    <div className="p-5 sm:p-6">
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h4 className="font-display text-lg font-semibold text-foreground">
+              {variant.label}
+            </h4>
+            {variant.isWinner && (
+              <span className="badge-active border-gold/40 bg-gold/15 text-foreground">
+                <Trophy className="h-3 w-3 text-gold" />
+                Winner
+              </span>
+            )}
+          </div>
+          <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+            Composite Score
           </span>
-        )}
-      </div>
-      <span className="text-lg font-body font-bold text-foreground">
-        {variant.score.toFixed(3)}
-      </span>
-    </div>
-
-    <div className="space-y-3">
-      <div>
-        <div className="flex justify-between text-xs font-body text-muted-foreground mb-1">
-          <span>Open Rate ({variant.openRate.toFixed(1)}%)</span>
-          <span className="text-foreground/60">weight: 0.3</span>
         </div>
-        <ScoreBar score={variant.openRate} maxScore={100} color="bg-teal" />
+        <span
+          className={`text-mono-num text-2xl font-semibold tracking-tight ${
+            variant.isWinner ? "text-foreground" : "text-muted-foreground"
+          }`}
+        >
+          {variant.score.toFixed(3)}
+        </span>
       </div>
-      <div>
-        <div className="flex justify-between text-xs font-body text-muted-foreground mb-1">
-          <span>Click Rate ({variant.clickRate.toFixed(1)}%)</span>
-          <span className="text-foreground/60">weight: 0.7</span>
-        </div>
-        <ScoreBar score={variant.clickRate} maxScore={100} color="bg-navy" />
-      </div>
-    </div>
 
-    <div className="mt-4 pt-3 border-t border-border">
-      <span className="text-xs font-body text-muted-foreground">
-        Score = (click × 0.7) + (open × 0.3) = {variant.score.toFixed(3)}
-      </span>
+      <div className="space-y-4">
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between font-mono text-[11px]">
+            <span className="text-foreground/85">Open Rate</span>
+            <span className="text-mono-num text-muted-foreground">
+              <strong className="font-medium text-foreground">
+                {variant.openRate.toFixed(1)}%
+              </strong>{" "}
+              <span className="text-muted-foreground/70">× 0.3</span>
+            </span>
+          </div>
+          <ScoreBar score={variant.openRate} maxScore={100} color="bg-teal" delay={0.1} />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between font-mono text-[11px]">
+            <span className="text-foreground/85">Click Rate</span>
+            <span className="text-mono-num text-muted-foreground">
+              <strong className="font-medium text-foreground">
+                {variant.clickRate.toFixed(1)}%
+              </strong>{" "}
+              <span className="text-muted-foreground/70">× 0.7</span>
+            </span>
+          </div>
+          <ScoreBar score={variant.clickRate} maxScore={100} color="bg-navy" delay={0.2} />
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-3.5 font-mono text-[11px] text-muted-foreground">
+        <span>(click × 0.7) + (open × 0.3)</span>
+        <span className="text-mono-num font-medium text-foreground">
+          {variant.score.toFixed(3)}
+        </span>
+      </div>
     </div>
-  </div>
+  </motion.div>
 );
 
 const statusLabels: Record<string, { label: string; className: string }> = {
   running: { label: "Running", className: "badge-active" },
   optimizing: { label: "Optimizing", className: "badge-pending" },
   completed: { label: "Completed", className: "badge-active" },
-  paused: { label: "Paused", className: "badge-status bg-secondary text-muted-foreground" },
+  paused: { label: "Paused", className: "badge-status border border-border bg-secondary text-muted-foreground" },
 };
 
-const MetricsDashboard = ({ variantA, variantB, iteration, maxIterations, campaignStatus }: MetricsDashboardProps) => {
+const MetricsDashboard = ({
+  variantA,
+  variantB,
+  iteration,
+  maxIterations,
+  campaignStatus,
+}: MetricsDashboardProps) => {
   const status = statusLabels[campaignStatus];
   const bestVariant = variantA.score >= variantB.score ? variantA : variantB;
 
+  const kpis = [
+    {
+      label: "Best Open Rate",
+      value: `${bestVariant.openRate.toFixed(1)}%`,
+      icon: Mail,
+      accent: "text-teal",
+    },
+    {
+      label: "Best Click Rate",
+      value: `${bestVariant.clickRate.toFixed(1)}%`,
+      icon: MousePointerClick,
+      accent: "text-navy",
+    },
+    {
+      label: "Peak Score",
+      value: bestVariant.score.toFixed(3),
+      icon: BarChart3,
+      accent: "text-gold",
+    },
+    {
+      label: "Round",
+      value: `${iteration} / ${maxIterations}`,
+      icon: TrendingUp,
+      accent: "text-forest",
+    },
+  ];
+
   return (
     <motion.section
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="py-8"
+      transition={{ duration: 0.35 }}
+      className="space-y-6"
     >
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col gap-3 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h3 className="text-xl font-display font-bold text-foreground">Campaign Performance</h3>
-          <p className="text-sm text-muted-foreground font-body mt-1">
-            Iteration {iteration} of {maxIterations} · Weighted scoring active
+          <span className="eyebrow-label text-gold">
+            <Activity className="h-3.5 w-3.5" />
+            Live Telemetry
+          </span>
+          <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-foreground">
+            Campaign Performance
+          </h3>
+          <p className="mt-1 font-body text-sm text-muted-foreground">
+            Iteration {iteration} of {maxIterations} · Weighted objective scoring active
           </p>
         </div>
-        <span className={status.className}>
-          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+        <span className={`${status.className} self-start sm:self-auto`}>
+          <span className="h-1.5 w-1.5 rounded-full bg-current" />
           {status.label}
         </span>
       </div>
 
-      {/* Summary metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-        <MetricCard label="Best Open Rate" value={bestVariant.openRate} icon={Mail} trend="up" />
-        <MetricCard label="Best Click Rate" value={bestVariant.clickRate} icon={MousePointerClick} trend="up" />
-        <MetricCard label="Top Score" value={bestVariant.score} suffix="" decimals={3} icon={BarChart3} />
-        <MetricCard label="Iteration" value={iteration} suffix={` / ${maxIterations}`} decimals={0} icon={TrendingUp} />
+      {/* Hairline-ruled editorial KPI ledger */}
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4 shadow-[0_1px_2px_0_hsl(222_36%_11%_/_0.04)]">
+        {kpis.map(({ label, value, icon: Icon, accent }) => (
+          <div key={label} className="bg-card p-4 sm:p-5 transition-colors hover:bg-secondary/35">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                {label}
+              </span>
+              <Icon className={`h-3.5 w-3.5 ${accent}`} />
+            </div>
+            <p className="text-mono-num text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              {value}
+            </p>
+          </div>
+        ))}
       </div>
 
-      {/* Variant comparison */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <VariantRow variant={variantA} />
-        <VariantRow variant={variantB} />
+      {/* Side-by-side comparison */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <VariantCard variant={variantA} index={0} />
+        <VariantCard variant={variantB} index={1} />
       </div>
     </motion.section>
   );

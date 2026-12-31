@@ -26,18 +26,28 @@ const ParsedBrief = ({ data }: ParsedBriefProps) => {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="card-elevated p-6"
+      transition={{ duration: 0.35 }}
+      className="card-elevated overflow-hidden"
     >
-      <h3 className="text-base font-display font-semibold text-foreground mb-4">Parsed Brief</h3>
-      <div className="space-y-3">
+      <div className="flex items-center justify-between border-b border-border/70 px-5 py-3.5">
+        <h3 className="font-display text-base font-semibold text-foreground">Parsed Brief</h3>
+        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+          node: parse
+        </span>
+      </div>
+      <div className="divide-y divide-border/60">
         {fields.map(({ key, label, icon: Icon }) => (
-          <div key={key} className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center flex-shrink-0 mt-0.5">
-              <Icon className="h-4 w-4 text-muted-foreground" />
+          <div key={key} className="flex items-start gap-3 px-5 py-3">
+            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/80 bg-secondary/70">
+              <Icon className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
-            <div className="min-w-0">
-              <span className="text-xs text-muted-foreground font-body uppercase tracking-wide">{label}</span>
-              <p className="text-sm font-body text-foreground mt-0.5 break-words">{data[key]}</p>
+            <div className="min-w-0 flex-1">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                {label}
+              </span>
+              <p className="mt-0.5 break-words font-body text-sm leading-snug text-foreground">
+                {data[key]}
+              </p>
             </div>
           </div>
         ))}
