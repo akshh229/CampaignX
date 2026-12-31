@@ -30,7 +30,10 @@ from models import ApprovalRequest, BriefRequest
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    init_db()
+    try:
+        init_db()
+    except Exception as exc:
+        print(f"WARNING: init_db failed at startup: {exc}")
     yield
 
 
@@ -469,10 +472,12 @@ async def list_campaigns(db: Session = Depends(get_db)):
 
 
 @app.get("/api/health")
-async def health(db: Session = Depends(get_db)):
+async def health():
     db_status = "ok"
     try:
-        db.execute(text("SELECT 1"))
+        init_db()
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
     except Exception:
         db_status = "error"
 

@@ -40,7 +40,7 @@ if IS_SQLITE:
     _engine_kwargs["connect_args"] = {"check_same_thread": False}
 else:
     # Disable psycopg3 server-side prepared statements for Supabase/PgBouncer transaction pooling.
-    _engine_kwargs["connect_args"] = {"prepare_threshold": None}
+    _engine_kwargs["connect_args"] = {"prepare_threshold": None, "connect_timeout": 8}
     _engine_kwargs["pool_pre_ping"] = True
     _engine_kwargs["pool_recycle"] = 300
 
