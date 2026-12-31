@@ -77,7 +77,7 @@ const Footer = () => {
       >
         <motion.span
           style={{ y: watermarkY, opacity: watermarkOpacity }}
-          className="inline-block translate-y-[18%] font-display text-[clamp(4.5rem,17vw,15rem)] font-extrabold tracking-[-0.06em] text-white"
+          className="inline-block translate-y-[18%] font-display text-[clamp(4.5rem,17vw,15rem)] font-bold tracking-[-0.03em] text-white"
         >
           CAMPAIGNX
         </motion.span>

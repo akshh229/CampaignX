@@ -38,7 +38,7 @@ const WhySection = () => {
                 <span className="h-1.5 w-1.5 rounded-full bg-oxblood" />
                 02 · Time &amp; Control
               </span>
-              <h2 className="mt-5 font-display text-4xl font-bold leading-[1.04] tracking-[-0.035em] text-foreground sm:text-5xl">
+              <h2 className="mt-5 font-display text-4xl font-bold leading-[1.06] tracking-[-0.02em] text-foreground sm:text-5xl">
                 Cut a three-day launch cycle to under four minutes.
               </h2>
             </div>

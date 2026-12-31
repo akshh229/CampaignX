@@ -171,8 +171,8 @@ const HeroSection = ({ onGetStarted }: HeroSectionProps) => {
               <span className="eyebrow-label text-sand/90">LangGraph · 7-Node Pipeline</span>
             </motion.div>
 
-            <h1 className="font-display text-[2.55rem] font-bold leading-[1.03] tracking-[-0.038em] text-cream sm:text-6xl lg:text-[4.35rem]">
-              <span className="block overflow-hidden pb-1">
+            <h1 className="font-display text-[2.6rem] font-bold leading-[1.06] tracking-[-0.025em] text-cream sm:text-6xl lg:text-[4.35rem]">
+              <span className="block overflow-hidden pb-1.5">
                 <motion.span
                   className="block"
                   initial={{ y: "105%" }}
@@ -182,9 +182,9 @@ const HeroSection = ({ onGetStarted }: HeroSectionProps) => {
                   Your campaigns run themselves.
                 </motion.span>
               </span>
-              <span className="block overflow-hidden pb-1">
+              <span className="block overflow-hidden pb-2">
                 <motion.span
-                  className="block font-medium text-gold"
+                  className="block italic font-medium text-gold"
                   initial={{ y: "105%" }}
                   animate={{ y: 0 }}
                   transition={{ duration: 0.7, delay: 0.16, ease: MOTION_EASE }}

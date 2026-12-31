@@ -180,7 +180,7 @@ const FeatureHighlights = ({ onGetStarted }: FeatureHighlightsProps) => {
                 <span className="h-1.5 w-1.5 rounded-full bg-gold" />
                 03 · Under The Hood
               </span>
-              <h2 className="mt-5 font-display text-4xl font-bold leading-[1.04] tracking-[-0.035em] text-cream sm:text-5xl">
+              <h2 className="mt-5 font-display text-4xl font-bold leading-[1.06] tracking-[-0.02em] text-cream sm:text-5xl">
                 Four systems under the hood.
               </h2>
             </div>

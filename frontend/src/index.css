@@ -48,7 +48,7 @@
     --teal: 187 42% 30%;
     --ivory: 40 24% 93%;
 
-    --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+    --font-display: 'Playfair Display', Georgia, serif;
     --font-body: 'Geist', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
@@ -108,14 +108,14 @@
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
   }
 }
 
 @layer components {
   .text-display {
     font-family: var(--font-display);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
   }
 
   .text-body {
