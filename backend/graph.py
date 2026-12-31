@@ -1,10 +1,8 @@
 import json
-import sqlite3
 from datetime import datetime, timedelta
 from typing import Any, Optional, TypedDict
 
 from langchain_core.runnables import RunnableConfig
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
 from langgraph.types import interrupt
 
@@ -13,6 +11,7 @@ from agents.content_gen import generate_content
 from agents.monitor import compute_metrics
 from agents.segmentation import segment_customers
 from agents.strategy import generate_strategy
+from checkpointer import SQLAlchemyCheckpointSaver
 from database import AgentEvent, Campaign, IterationHistory, SessionLocal
 from tools.dynamic_tools import get_tools, load_openapi_spec
 
@@ -21,6 +20,7 @@ class CampaignState(TypedDict):
     brief: str
     parsed_brief: Optional[dict]
     customers: Optional[list]
+    cohort_size: Optional[int]
     segments: Optional[dict]
     strategy_text: Optional[str]
     content_a: Optional[dict]
@@ -271,20 +271,27 @@ def node_fetch_customers(state: CampaignState, config: RunnableConfig) -> dict:
         config,
         "Customer Fetcher",
         "complete",
-        f"Fetched {len(customers)} customers from CampaignX API (dynamically discovered).",
+        f"Fetched {len(customers)} customers from CampaignX cohort source.",
     )
-    return {"customers": customers, "status": "customers_fetched"}
+    return {"customers": customers, "cohort_size": len(customers), "status": "customers_fetched"}
 
 
 def node_segment(state: CampaignState, config: RunnableConfig) -> dict:
-    segments = segment_customers(state["customers"], state["parsed_brief"])
+    customers = state.get("customers") or []
+    segments = segment_customers(customers, state["parsed_brief"])
+    cohort_size = state.get("cohort_size") or len(customers)
     log_agent_event(
         config,
         "Segmentation Agent",
         "complete",
         f"Created two segments covering {segments.get('total', 0)} customers.",
     )
-    return {"segments": segments, "status": "segmented"}
+    return {
+        "segments": segments,
+        "customers": None,
+        "cohort_size": cohort_size,
+        "status": "segmented",
+    }
 
 
 def node_strategy(state: CampaignState, config: RunnableConfig) -> dict:
@@ -504,23 +511,7 @@ def build_graph():
         {"schedule": "schedule", END: END},
     )
 
-    try:
-        # Try to use SqliteSaver if available, otherwise fall back to MemorySaver
-        try:
-            from langgraph.checkpoint.sqlite import SqliteSaver
-            conn = sqlite3.connect("campaignx_checkpoints.sqlite", check_same_thread=False)
-            checkpointer = SqliteSaver(conn)
-            checkpointer.setup()
-            print("Using SqliteSaver for checkpoints")
-        except (ImportError, ModuleNotFoundError):
-            # SqliteSaver not available in this langgraph version, use MemorySaver
-            checkpointer = MemorySaver()
-            print("SqliteSaver not available, using MemorySaver for checkpoints")
-    except Exception as e:
-        # Final fallback
-        print(f"Error initializing checkpointer: {e}, using MemorySaver")
-        checkpointer = MemorySaver()
-
+    checkpointer = SQLAlchemyCheckpointSaver()
     return graph.compile(checkpointer=checkpointer)
 
 

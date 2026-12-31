@@ -372,7 +372,7 @@ const Index = () => {
   }, [loadCampaignHistory]);
 
   useEffect(() => {
-    if (!threadId) {
+    if (!threadId || campaignStatus === "done" || campaignStatus === "failed") {
       return;
     }
 
@@ -416,7 +416,7 @@ const Index = () => {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [threadId, loadCampaignArtifacts, loadCampaignHistory]);
+  }, [threadId, campaignStatus, loadCampaignArtifacts, loadCampaignHistory]);
 
   const handleBriefSubmit = useCallback(
     async (brief: string) => {
@@ -456,6 +456,30 @@ const Index = () => {
     [loadCampaignHistory, toast],
   );
 
+  const syncThreadStatus = useCallback(
+    async (activeThreadId: string) => {
+      const payload = await fetchJson<CampaignStatusResponse>(`${API_BASE}/campaign/status/${activeThreadId}`);
+      setCampaignId(payload.campaign_id);
+      setCampaignState(payload.state);
+      setCampaignStatus(payload.status);
+      setPhase(mapStatusToPhase(payload.status, payload.state));
+
+      if (payload.campaign_id) {
+        await loadCampaignArtifacts(payload.campaign_id);
+      }
+
+      if (payload.status === "awaiting_approval" || payload.status === "done" || payload.status === "failed") {
+        setIsLoading(false);
+      }
+
+      if (payload.status === "done" || payload.status === "failed") {
+        void loadCampaignHistory();
+      }
+      return payload;
+    },
+    [loadCampaignArtifacts, loadCampaignHistory],
+  );
+
   const handleApprove = useCallback(
     async (notes?: string) => {
       if (!threadId) {
@@ -465,7 +489,7 @@ const Index = () => {
       setIsLoading(true);
       setPhase("scheduling");
       try {
-        await fetchJson<{ status: string }>(`${API_BASE}/campaign/approve`, {
+        const res = await fetchJson<{ status: string }>(`${API_BASE}/campaign/approve`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -474,7 +498,8 @@ const Index = () => {
             feedback: notes || "Campaign approved for scheduling.",
           }),
         });
-        setCampaignStatus("processing");
+        setCampaignStatus(res.status);
+        await syncThreadStatus(threadId);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unable to approve campaign.";
         toast({
@@ -486,7 +511,7 @@ const Index = () => {
         setPhase("approval");
       }
     },
-    [threadId, toast]
+    [syncThreadStatus, threadId, toast],
   );
 
   const handleReject = useCallback(
@@ -498,7 +523,7 @@ const Index = () => {
       setIsLoading(true);
       setPhase("generating");
       try {
-        await fetchJson<{ status: string }>(`${API_BASE}/campaign/approve`, {
+        const res = await fetchJson<{ status: string }>(`${API_BASE}/campaign/approve`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -507,7 +532,8 @@ const Index = () => {
             feedback: feedback || "Please refine the underperforming content.",
           }),
         });
-        setCampaignStatus("processing");
+        setCampaignStatus(res.status);
+        await syncThreadStatus(threadId);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unable to reject campaign.";
         toast({
@@ -519,7 +545,7 @@ const Index = () => {
         setPhase("approval");
       }
     },
-    [threadId, toast],
+    [syncThreadStatus, threadId, toast],
   );
 
   const handleReset = useCallback(() => {

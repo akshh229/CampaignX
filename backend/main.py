@@ -1,12 +1,14 @@
+from contextlib import asynccontextmanager
 import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).with_name(".env"), override=True)
+load_dotenv(Path(__file__).with_name(".env"), override=False)
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.types import Command
 from sqlalchemy.orm import Session
@@ -25,7 +27,14 @@ from database import (
 from graph import CampaignState, campaign_graph, log_agent_event
 from models import ApprovalRequest, BriefRequest
 
-app = FastAPI(title="CampaignX API")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="CampaignX API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -33,8 +42,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-init_db()
 
 active_threads: dict[str, dict[str, Any]] = {}
 campaign_db_ids: dict[str, int] = {}
@@ -92,6 +99,7 @@ def _build_db_state(campaign: Campaign) -> dict:
         "brief": campaign.brief,
         "parsed_brief": parsed_brief,
         "customers": None,
+        "cohort_size": campaign.cohort_size,
         "segments": segments,
         "strategy_text": campaign.strategy,
         "content_a": content_a_parsed,
@@ -131,7 +139,11 @@ def _persist_campaign_snapshot(db: Session, campaign: Campaign, state: dict):
     campaign.click_rate = metrics.get("avg_click_rate", campaign.click_rate)
     campaign.total_eo = metrics.get("total_eo", campaign.total_eo)
     campaign.total_ec = metrics.get("total_ec", campaign.total_ec)
-    campaign.cohort_size = len(state.get("customers") or []) or campaign.cohort_size
+    campaign.cohort_size = (
+        state.get("cohort_size")
+        or len(state.get("customers") or [])
+        or campaign.cohort_size
+    )
     campaign.coverage_count = _coverage_count(segments) or campaign.coverage_count
     campaign.updated_at = datetime.utcnow()
 
@@ -146,7 +158,7 @@ def _get_or_create_config(thread_id: str) -> dict[str, Any]:
     return config
 
 
-def run_graph_background(initial_state: CampaignState, config: dict[str, Any], campaign_id: int):
+def run_graph_background(initial_state: CampaignState, config: dict[str, Any], campaign_id: int) -> tuple[dict[str, Any], str]:
     db = SessionLocal()
     try:
         campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
@@ -158,12 +170,14 @@ def run_graph_background(initial_state: CampaignState, config: dict[str, Any], c
                 campaign.status = "failed"
                 campaign.updated_at = datetime.utcnow()
                 db.commit()
-            return
+            return dict(initial_state), "failed"
 
         snapshot = campaign_graph.get_state(config)
         if campaign and snapshot:
             _persist_campaign_snapshot(db, campaign, snapshot.values)
             db.commit()
+            return snapshot.values, campaign.status
+        return dict(initial_state), (campaign.status if campaign else "unknown")
     finally:
         db.close()
 
@@ -174,7 +188,7 @@ def resume_graph_background(
     campaign_id: int,
     decision: str,
     feedback: Optional[str],
-):
+) -> tuple[dict[str, Any], str]:
     db = SessionLocal()
     try:
         campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
@@ -198,12 +212,14 @@ def resume_graph_background(
                 campaign.status = "failed"
                 campaign.updated_at = datetime.utcnow()
                 db.commit()
-            return
+            return (_build_db_state(campaign) if campaign else {}), "failed"
 
         snapshot = campaign_graph.get_state(config)
         if campaign and snapshot:
             _persist_campaign_snapshot(db, campaign, snapshot.values)
             db.commit()
+            return snapshot.values, campaign.status
+        return (_build_db_state(campaign) if campaign else {}), (campaign.status if campaign else "unknown")
     finally:
         db.close()
 
@@ -211,7 +227,6 @@ def resume_graph_background(
 @app.post("/api/campaign/start")
 async def start_campaign(
     req: BriefRequest,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     thread_id = f"thread_{datetime.utcnow().timestamp()}"
@@ -219,6 +234,7 @@ async def start_campaign(
         "brief": req.brief,
         "parsed_brief": None,
         "customers": None,
+        "cohort_size": None,
         "segments": None,
         "strategy_text": None,
         "content_a": None,
@@ -239,19 +255,20 @@ async def start_campaign(
     db.refresh(campaign)
     campaign_db_ids[thread_id] = campaign.id
 
-    background_tasks.add_task(run_graph_background, initial_state, config, campaign.id)
+    final_state, final_status = await run_in_threadpool(
+        run_graph_background, initial_state, config, campaign.id
+    )
     return {
         "thread_id": thread_id,
         "campaign_id": campaign.id,
-        "state": initial_state,
-        "status": "processing",
+        "state": final_state,
+        "status": final_status,
     }
 
 
 @app.post("/api/campaign/approve")
 async def approve_campaign(
     req: ApprovalRequest,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     campaign = db.query(Campaign).filter(Campaign.thread_id == req.thread_id).first()
@@ -261,7 +278,7 @@ async def approve_campaign(
     config = _get_or_create_config(req.thread_id)
     campaign_db_ids[req.thread_id] = campaign.id
     resume_data = {"decision": req.decision, "feedback": req.feedback}
-    background_tasks.add_task(
+    _, final_status = await run_in_threadpool(
         resume_graph_background,
         config,
         resume_data,
@@ -273,7 +290,7 @@ async def approve_campaign(
     return {
         "thread_id": req.thread_id,
         "campaign_id": campaign.id,
-        "status": "processing",
+        "status": final_status,
     }
 
 
@@ -283,12 +300,12 @@ async def get_status(thread_id: str, db: Session = Depends(get_db)):
     if not campaign:
         raise HTTPException(status_code=404, detail="Thread not found")
 
-    config = active_threads.get(thread_id)
-    snapshot = campaign_graph.get_state(config) if config else None
-    state = snapshot.values if snapshot else _build_db_state(campaign)
+    config = _get_or_create_config(thread_id)
+    snapshot = campaign_graph.get_state(config)
+    state = snapshot.values if (snapshot and snapshot.values) else _build_db_state(campaign)
     status = _derive_status(state, campaign)
 
-    if snapshot:
+    if snapshot and snapshot.values:
         _persist_campaign_snapshot(db, campaign, state)
         db.commit()
 
@@ -459,18 +476,25 @@ async def health(db: Session = Depends(get_db)):
     except Exception:
         db_status = "error"
 
-    api_status = "skipped"
+    api_status = "bundled_fallback"
     try:
         import os
-        api_base = os.getenv("CAMPAIGN_API_BASE", "http://localhost:5000/api")
+        api_base = os.getenv(
+            "CAMPAIGN_API_BASE", "https://api.superbfsi-campaignx.inxiteout.ai"
+        ).strip().rstrip("/")
         api_key = (os.getenv("CAMPAIGN_API_KEY", "") or "").strip()
-        if api_key and api_key not in {"your_campaign_api_key_here", "your_campaign_api_key"}:
+        cohort_source = os.getenv("CUSTOMER_COHORT_SOURCE", "api").strip().lower()
+        if (
+            cohort_source != "csv"
+            and api_key
+            and api_key not in {"your_campaign_api_key_here", "your_campaign_api_key"}
+        ):
             headers = {"Authorization": f"Bearer {api_key}"}
             async with aiohttp.ClientSession(headers=headers) as session:
                 async with session.get(f"{api_base}/openapi.json", timeout=2) as resp:
-                    api_status = "ok" if resp.status == 200 else "error"
+                    api_status = "ok" if resp.status == 200 else "bundled_fallback"
     except Exception:
-        api_status = "unreachable"
+        api_status = "bundled_fallback"
 
     return {
         "status": "ok" if db_status == "ok" else "degraded",

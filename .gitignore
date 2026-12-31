@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases & debug logs
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+backend/error.txt
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Vercel
+.vercel/

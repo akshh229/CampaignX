@@ -50,7 +50,12 @@ const HeroSection = ({ onGetStarted }: HeroSectionProps) => {
               Launch a Campaign
               <ArrowRight className="ml-1 h-4 w-4" />
             </Button>
-            <Button variant="outline" size="lg" className="text-base border-sand/20 text-sand hover:bg-sand/10 hover:text-cream">
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => document.getElementById("workflow")?.scrollIntoView({ behavior: "smooth" })}
+              className="text-base bg-transparent border-sand/30 text-cream hover:bg-sand/10 hover:text-cream"
+            >
               See How It Works
               <Zap className="ml-1 h-4 w-4" />
             </Button>

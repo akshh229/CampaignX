@@ -30,8 +30,7 @@ const WhySection = () => {
       <div className="section-container">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
+          animate={{ opacity: 1, y: 0 }}
           className="max-w-2xl mb-16"
         >
           <span className="text-sm font-body font-medium tracking-wider uppercase text-muted-foreground">
@@ -54,9 +53,8 @@ const WhySection = () => {
               <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.08 }}
                 className="group"
               >
                 <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center mb-4 group-hover:bg-gold/10 transition-colors">

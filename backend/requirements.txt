@@ -3,8 +3,8 @@ uvicorn
 langgraph
 langchain
 langchain-google-genai
-langchain-community
 sqlalchemy
+psycopg[binary]
 httpx
 aiohttp
 python-dotenv

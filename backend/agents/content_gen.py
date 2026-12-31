@@ -4,13 +4,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_google_genai import ChatGoogleGenerativeAI
+
+from agents.llm_client import invoke_llm
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
-
-
-def _get_llm() -> ChatGoogleGenerativeAI:
-    return ChatGoogleGenerativeAI(model="gemini-1.5-flash-8b", temperature=0.7)
 
 
 def _parse_json_payload(content: str) -> dict:
@@ -107,17 +104,20 @@ def generate_content(parsed_brief: dict, variant: str = "A", feedback: str = Non
     """)
 
     try:
-        chain = prompt | _get_llm()
-        result = chain.invoke({
-            "variant": variant,
-            "tone": tone,
-            "product_name": parsed_brief.get("product_name", "XDeposit"),
-            "usp": parsed_brief.get("usp", "Better returns"),
-            "special_offers": parsed_brief.get("special_offers", "None"),
-            "cta_url": parsed_brief.get("cta_url", "https://superbfsi.com/xdeposit/explore/"),
-            "feedback_str": feedback_str
-        })
-        payload = _parse_json_payload(result.content)
+        content = invoke_llm(
+            prompt,
+            {
+                "variant": variant,
+                "tone": tone,
+                "product_name": parsed_brief.get("product_name", "XDeposit"),
+                "usp": parsed_brief.get("usp", "Better returns"),
+                "special_offers": parsed_brief.get("special_offers", "None"),
+                "cta_url": parsed_brief.get("cta_url", "https://superbfsi.com/xdeposit/explore/"),
+                "feedback_str": feedback_str,
+            },
+            temperature=0.7,
+        )
+        payload = _parse_json_payload(content)
         subject = str(payload.get("subject", "")).strip()
         body = str(payload.get("body", "")).strip()
         if not subject or not body:

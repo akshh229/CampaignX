@@ -9,22 +9,30 @@ dynamic discovery for tool calling.
 
 import csv
 import hashlib
-import httpx
+import json
 import os
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Callable, Optional
+
+import httpx
 from langchain_core.tools import tool
+
+from database import LocalCampaignSimulation, SessionLocal, init_db
 
 # Load .env before reading any env vars
 try:
     from dotenv import load_dotenv
-    load_dotenv(override=True)
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 except ImportError:
     pass
 
 
+SAMPLE_COHORT_PATH = Path(__file__).resolve().parents[1] / "data" / "customer_cohort_5000.csv"
+
+
 def _api_base() -> str:
-    return os.getenv("CAMPAIGN_API_BASE", "https://api.superbfsi-campaignx.inxiteout.ai")
+    return os.getenv("CAMPAIGN_API_BASE", "https://api.superbfsi-campaignx.inxiteout.ai").strip().rstrip("/")
 
 
 def _api_headers() -> dict:
@@ -78,7 +86,7 @@ def _schedule_campaign_locally(payload: dict[str, Any]) -> dict[str, Any]:
     body = str(payload.get("body", ""))
     customer_ids = list(payload.get("customer_ids", []) or [])
     open_rate, click_rate = _mock_rates(subject, body)
-    _LOCAL_CAMPAIGN_STORE[campaign_id] = {
+    record = {
         "campaign_id": campaign_id,
         "subject": subject,
         "body": body,
@@ -87,6 +95,24 @@ def _schedule_campaign_locally(payload: dict[str, Any]) -> dict[str, Any]:
         "open_rate": open_rate,
         "click_rate": click_rate,
     }
+    _LOCAL_CAMPAIGN_STORE[campaign_id] = record
+    try:
+        init_db()
+        with SessionLocal() as db:
+            db.merge(
+                LocalCampaignSimulation(
+                    campaign_id=campaign_id,
+                    subject=subject,
+                    body=body,
+                    customer_ids_json=json.dumps(customer_ids),
+                    scheduled_time=scheduled_time,
+                    open_rate=open_rate,
+                    click_rate=click_rate,
+                )
+            )
+            db.commit()
+    except Exception:
+        pass
     return {
         "campaign_id": campaign_id,
         "status": "scheduled_locally",
@@ -97,6 +123,24 @@ def _schedule_campaign_locally(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _local_campaign_report(campaign_id: str) -> dict[str, Any]:
     campaign = _LOCAL_CAMPAIGN_STORE.get(str(campaign_id))
+    if not campaign:
+        try:
+            init_db()
+            with SessionLocal() as db:
+                row = (
+                    db.query(LocalCampaignSimulation)
+                    .filter(LocalCampaignSimulation.campaign_id == str(campaign_id))
+                    .first()
+                )
+                if row:
+                    campaign = {
+                        "campaign_id": row.campaign_id,
+                        "customer_ids": json.loads(row.customer_ids_json or "[]"),
+                        "open_rate": row.open_rate,
+                        "click_rate": row.click_rate,
+                    }
+        except Exception:
+            campaign = None
     if not campaign:
         return {"open_rate": 0.0, "click_rate": 0.0, "total_eo": 0, "total_ec": 0}
 
@@ -146,19 +190,30 @@ def _normalize_csv_customer(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _load_csv_file(csv_path: Path) -> list[dict[str, Any]]:
+    with open(csv_path, "r", encoding="utf-8", newline="") as file:
+        reader = csv.DictReader(file)
+        return [_normalize_csv_customer(row) for row in reader]
+
+
+def load_bundled_sample_cohort() -> list[dict[str, Any]]:
+    if not SAMPLE_COHORT_PATH.is_file():
+        raise RuntimeError(f"Bundled sample cohort not found at {SAMPLE_COHORT_PATH}.")
+    customers = _load_csv_file(SAMPLE_COHORT_PATH)
+    if not customers:
+        raise RuntimeError("Bundled sample cohort is empty or invalid.")
+    return customers
+
+
 def load_local_customer_cohort() -> list[dict[str, Any]]:
     local_csv_path = _local_cohort_csv_path()
-    if not local_csv_path:
-        raise RuntimeError(
-            "CUSTOMER_COHORT_SOURCE is set to 'csv' but LOCAL_COHORT_CSV_PATH is not configured."
-        )
+    if not local_csv_path or not Path(local_csv_path).is_file():
+        return load_bundled_sample_cohort()
 
-    with open(local_csv_path, "r", encoding="utf-8", newline="") as file:
-        reader = csv.DictReader(file)
-        customers = [_normalize_csv_customer(row) for row in reader]
+    customers = _load_csv_file(Path(local_csv_path))
 
     if not customers:
-        raise RuntimeError(f"No customers were found in {local_csv_path}.")
+        return load_bundled_sample_cohort()
 
     return customers
 
@@ -167,7 +222,7 @@ def load_openapi_spec() -> dict:
     """Load OpenAPI spec dynamically from the campaign API."""
     try:
         response = httpx.get(
-            f"{_api_base()}/openapi.json", headers=_api_headers(), timeout=10
+            f"{_api_base()}/openapi.json", headers=_api_headers(), timeout=3
         )
         if response.status_code == 200:
             return response.json()
@@ -310,9 +365,14 @@ def _create_tool_function(
 
             if response.status_code in [200, 201, 202, 204]:
                 try:
-                    return response.json()
+                    data = response.json()
+                    if operation_id == "get_customer_cohort" and not data:
+                        return load_bundled_sample_cohort()
+                    return data
                 except Exception:
                     return {"status": "success", "status_code": response.status_code}
+            if operation_id == "get_customer_cohort":
+                return load_bundled_sample_cohort()
             if operation_id == "schedule_campaign":
                 return _schedule_campaign_locally(json_data or kwargs)
             if operation_id == "get_campaign_report" and kwargs.get("campaign_id"):
@@ -324,6 +384,8 @@ def _create_tool_function(
                     "message": f"API returned {response.status_code}",
                 }
         except Exception as e:
+            if operation_id == "get_customer_cohort":
+                return load_bundled_sample_cohort()
             if operation_id == "schedule_campaign":
                 return _schedule_campaign_locally(json_data or kwargs)
             if operation_id == "get_campaign_report" and kwargs.get("campaign_id"):
@@ -354,15 +416,8 @@ def _get_fallback_tools() -> dict[str, Callable]:
     
     @tool
     def get_customer_cohort() -> list:
-        """Fetch all customers from F:\\customer_cohort_5000_v2.csv."""
-        import csv
-        try:
-            with open('F:\\customer_cohort_5000_v2.csv', 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                return list(reader)
-        except Exception as e:
-            print(f"Error loading local CSV: {e}")
-        return []
+        """Fetch customers from the configured local CSV or bundled sample cohort."""
+        return load_local_customer_cohort()
     
     @tool
     def schedule_campaign(

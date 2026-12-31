@@ -78,12 +78,11 @@ interface AgentWorkflowProps {
 
 const AgentWorkflow = ({ activeStep, completedSteps = [] }: AgentWorkflowProps) => {
   return (
-    <section className="py-24 bg-background">
+    <section id="workflow" className="py-24 bg-background">
       <div className="section-container">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
+          animate={{ opacity: 1, y: 0 }}
           className="text-center mb-16"
         >
           <span className="text-sm font-body font-medium tracking-wider uppercase text-muted-foreground">
@@ -112,9 +111,8 @@ const AgentWorkflow = ({ activeStep, completedSteps = [] }: AgentWorkflowProps) 
                 <motion.div
                   key={agent.id}
                   initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.08 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.06 }}
                   className={`card-elevated p-4 text-center relative ${
                     isActive ? "ring-2 ring-gold" : ""
                   } ${borderColorMap[agent.color] || ""}`}
