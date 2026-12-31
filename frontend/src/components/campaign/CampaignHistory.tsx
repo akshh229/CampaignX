@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Calendar, ChevronRight, Trophy, RotateCcw, Layers, CheckCircle2, Sparkles } from "lucide-react";
+import { Calendar, ChevronRight, Trophy, RotateCcw, Layers, CheckCircle2, BarChart3 } from "lucide-react";
 
 interface CampaignRecord {
   id: string;
@@ -81,10 +81,10 @@ const CampaignHistory = ({ campaigns, onSelect }: CampaignHistoryProps) => {
             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
               Peak Score
             </span>
-            <Sparkles className="h-3.5 w-3.5 text-gold" />
+            <BarChart3 className="h-3.5 w-3.5 text-gold" />
           </div>
           <p className="text-mono-num mt-1.5 text-2xl font-semibold text-foreground">
-            {peakScore > 0 ? peakScore.toFixed(3) : "—"}
+            {peakScore > 0 ? peakScore.toFixed(3) : "-"}
           </p>
         </div>
       </div>
@@ -95,9 +95,10 @@ const CampaignHistory = ({ campaigns, onSelect }: CampaignHistoryProps) => {
           <motion.button
             key={campaign.id}
             type="button"
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.04 }}
+            whileTap={{ scale: 0.99 }}
+            transition={{ delay: i * 0.05, duration: 0.3 }}
             onClick={() => onSelect?.(campaign)}
             className="group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-secondary/45 sm:px-6 sm:py-5"
           >

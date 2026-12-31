@@ -33,8 +33,9 @@ const VariantCard = ({
 }) => (
   <motion.button
     type="button"
-    initial={{ opacity: 0, y: 12 }}
+    initial={{ opacity: 0, y: 14 }}
     animate={{ opacity: 1, y: 0 }}
+    whileTap={{ scale: 0.99 }}
     transition={{ duration: 0.35, delay: index * 0.06, ease: [0.22, 1, 0.36, 1] }}
     onClick={onSelect}
     className={`group relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left transition-all duration-300 ${
@@ -152,10 +153,7 @@ const ApprovalWorkspace = ({
           </p>
         </div>
         <span className="badge-pending self-start sm:self-auto">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />
-          </span>
+          <span className="h-1.5 w-1.5 rounded-full bg-gold" />
           Awaiting Review
         </span>
       </div>

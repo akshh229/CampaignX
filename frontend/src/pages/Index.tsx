@@ -11,6 +11,7 @@ import ExecutionTimeline from "@/components/campaign/ExecutionTimeline";
 import FeatureHighlights from "@/components/campaign/FeatureHighlights";
 import Footer from "@/components/campaign/Footer";
 import HeroSection from "@/components/campaign/HeroSection";
+import ProofRibbon from "@/components/campaign/ProofRibbon";
 import MetricsDashboard from "@/components/campaign/MetricsDashboard";
 import Navbar from "@/components/campaign/Navbar";
 import OptimizationHistory from "@/components/campaign/OptimizationHistory";
@@ -758,6 +759,7 @@ const Index = () => {
             transition={{ duration: 0.3, ease: "easeOut" }}
           >
             <HeroSection onGetStarted={() => setSection("dashboard")} />
+            <ProofRibbon />
             <AgentWorkflow />
             <WhySection />
             <FeatureHighlights onGetStarted={() => setSection("dashboard")} />
@@ -771,8 +773,10 @@ const Index = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="section-container py-10 lg:py-12"
+            className="relative min-h-[calc(100dvh-200px)] bg-background pb-16 pt-28"
           >
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-dot-matrix-light opacity-40" style={{ maskImage: "linear-gradient(to bottom, black, transparent)" }} />
+            <div className="section-container relative z-10">
             <div className="mb-8 flex flex-col gap-4 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <span className="eyebrow-label text-gold">
@@ -838,7 +842,7 @@ const Index = () => {
                       <div className="flex items-center justify-between gap-3">
                         <span className="eyebrow-label text-gold">Orchestration Active</span>
                         <span className="badge-pending">
-                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-gold" />
                           {campaignStatus || "running"}
                         </span>
                       </div>
@@ -886,6 +890,7 @@ const Index = () => {
                 {(showMetrics || showApproval || auditLogs.length > 0) && <AuditLog entries={auditLogs} />}
               </div>
             </div>
+            </div>
           </motion.div>
         )}
 
@@ -896,8 +901,10 @@ const Index = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="section-container py-10 lg:py-12"
+            className="relative min-h-[calc(100dvh-200px)] bg-background pb-16 pt-28"
           >
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-dot-matrix-light opacity-40" style={{ maskImage: "linear-gradient(to bottom, black, transparent)" }} />
+            <div className="section-container relative z-10">
             <div className="mb-8 flex flex-col gap-4 border-b border-border/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <span className="eyebrow-label text-gold">
@@ -924,6 +931,7 @@ const Index = () => {
               </Button>
             </div>
             <CampaignHistory campaigns={campaignHistory} onSelect={handleSelectHistory} />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowRight, FileText, RotateCcw } from "lucide-react";
 
 const SAMPLE_BRIEF = `Run email campaign for launching XDeposit, a flagship term deposit product from SuperBFSI, that gives 1 percentage point higher returns than its competitors. Announce an additional 0.25 percentage point higher returns for female senior citizens. Optimise for open rate and click rate. Don't skip emails to customers marked inactive. Include the call to action: https://superbfsi.com/xdeposit/explore/`;
 
@@ -33,14 +33,15 @@ const BriefInput = ({ onSubmit, isLoading = false }: BriefInputProps) => {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="card-elevated overflow-hidden"
-    >
-      {/* Brass top accent rule */}
-      <div className="h-0.5 w-full bg-gradient-to-r from-navy via-gold/70 to-transparent" />
+    <div className="bezel-outer">
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
+        className="bezel-inner overflow-hidden"
+      >
+        {/* Brass top accent rule */}
+        <div className="h-0.5 w-full bg-gradient-to-r from-navy via-gold/75 to-transparent" />
 
       <div className="p-6 sm:p-8">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -62,8 +63,8 @@ const BriefInput = ({ onSubmit, isLoading = false }: BriefInputProps) => {
             onClick={handleUseSample}
             className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-gold/35 bg-gold/10 px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-wide text-foreground transition-colors hover:border-gold hover:bg-gold/20"
           >
-            <Sparkles className="h-3.5 w-3.5 text-gold" />
-            Load XDeposit Brief
+            <FileText className="h-3.5 w-3.5 text-gold" />
+            Load sample brief
           </button>
         </div>
 
@@ -126,7 +127,8 @@ const BriefInput = ({ onSubmit, isLoading = false }: BriefInputProps) => {
           </div>
         </div>
       </div>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 };
 
